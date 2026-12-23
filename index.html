@@ -118,6 +118,13 @@
   .schritt > span { flex: none; width: 40px; height: 40px; border-radius: 20px; background: var(--f); color: var(--t); display: grid; place-items: center; font: 700 20px var(--kopf); }
   .schritt h4 { margin: 7px 0 3px; font: 700 20px/1.2 var(--kopf); }
 
+  #dHundert { margin-top: 40px; max-width: 460px; }
+  #dHundert h3 { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+  #dHundert table { width: 100%; border-collapse: collapse; }
+  #dHundert th, #dHundert td { padding: 10px 0; border-bottom: 2px solid var(--line); text-align: left; font-weight: 500; }
+  #dHundert td { text-align: right; font-weight: 700; white-space: nowrap; }
+  #dHundert tr.sub th { padding-left: 18px; color: var(--muted); }
+
   .form { max-width: 720px; }
   fieldset { border: 0; padding: 0; margin: 26px 0 0; }
   legend { font: 700 23px var(--kopf); padding: 0; }
@@ -139,7 +146,7 @@
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
-<script src="bilder.js?v=3"></script>
+<script src="bilder.js?v=4"></script>
 </head>
 <body>
 <header id="kopfzeile">
@@ -196,6 +203,11 @@
           <section><h3>Zutaten</h3><ul id="dZutaten"></ul></section>
           <section><h3>Zubereitung</h3><div id="dZubereitung"></div><p id="dZubHinweis" class="hint hidden"></p></section>
         </div>
+        <section id="dHundert">
+          <h3>Nährwerte pro 100 g</h3>
+          <table id="dHundertTab"><tbody></tbody></table>
+          <p id="dHundertHinweis" class="hint"></p>
+        </section>
         <div class="actions">
           <button id="editBtn" class="primary">Bearbeiten</button>
           <button id="deleteBtn" class="danger">Löschen</button>
@@ -573,9 +585,11 @@
     { key: 'zucker', label: 'davon Zucker', unit: 'g', sub: true },
     { key: 'ballaststoffe', label: 'Ballaststoffe', unit: 'g' }
   ];
+  // gewicht = Gramm des ganzen fertigen Gerichts, für die Tabelle pro 100 g
+  const NW_FELDER = [...NW, { key: 'gewicht', label: 'Gewicht fertiges Gericht', unit: 'g' }];
   const nwInput = key => $('fNw_' + key);
 
-  for (const f of NW) {
+  for (const f of NW_FELDER) {
     const box = document.createElement('div');
     const l = document.createElement('label'); l.htmlFor = 'fNw_' + f.key;
     l.textContent = `${f.label} (${f.unit})`;
@@ -607,8 +621,24 @@
     $('dNwHinweis').textContent = n.hinweis || '';
   }
 
+  // Hängt nicht von den eingestellten Portionen ab
+  function renderHundert(n) {
+    const werte = NW.filter(f => n && typeof n[f.key] === 'number'), g = n && n.gewicht > 0 ? n.gewicht : 0;
+    $('dHundert').classList.toggle('hidden', !werte.length);
+    $('dHundertTab').classList.toggle('hidden', !g);
+    $('dHundertTab').tBodies[0].replaceChildren(...(g ? werte : []).map(f => {
+      const tr = el('tr', '', f.sub ? 'sub' : ''), th = el('th', f.label);
+      th.scope = 'row';
+      tr.append(th, el('td', nwText(n[f.key] / g * 100, f.unit)));
+      return tr;
+    }));
+    $('dHundertHinweis').textContent = g
+      ? `Gerechnet mit ca. ${g.toLocaleString('de-DE')} g fertigem Gericht. Das Gewicht kannst du unter „Bearbeiten“ ändern.`
+      : 'Trage unter „Bearbeiten“ das Gewicht des fertigen Gerichts ein, dann steht hier die Tabelle.';
+  }
+
   function fillNaehrwerte(n) {
-    for (const f of NW) {
+    for (const f of NW_FELDER) {
       const v = n && n[f.key];
       nwInput(f.key).value = typeof v === 'number' ? String(v).replace('.', ',') : '';
     }
@@ -618,7 +648,7 @@
   // Liest das Formular; undefined = keine Nährwerte, wirft bei ungültiger Eingabe
   function readNaehrwerte() {
     const n = {};
-    for (const f of NW) {
+    for (const f of NW_FELDER) {
       const t = nwInput(f.key).value.trim();
       if (!t) continue;
       const v = parseZahl(t);
@@ -641,6 +671,7 @@
     $('rezept').className = 'f-' + farbeVon(r);
     $('dBild').replaceChildren(bildVon(r));
     zeigeZubereitung(r.zubereitung || '');
+    renderHundert(r.naehrwerte);
     const base = portionenVon(r);
     $('dPortion').classList.toggle('hidden', !base);
     $('dPortionLeer').classList.toggle('hidden', !!base);
