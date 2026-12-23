@@ -65,6 +65,10 @@
   table.nw th:first-child { text-align: left; padding-left: 0; }
   table.nw thead th { font-size: 14px; color: var(--muted); }
   table.nw tr.sub th:first-child { padding-left: 14px; color: var(--muted); }
+  .portion { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .portion label { margin: 0; }
+  .portion input[type=range] { flex: 1; min-width: 0; padding: 0; height: 32px; border: 0; background: none; accent-color: var(--accent); }
+  .portion input[type=text] { width: 70px; text-align: center; }
   fieldset { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
   legend { font-weight: 600; padding: 0; }
   .nwGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
@@ -99,10 +103,17 @@
   <section id="detailView" class="hidden">
     <div class="card">
       <h2 id="dName"></h2>
+      <div id="dPortion" class="portion">
+        <label for="dPortionText">Portionen</label>
+        <input id="dPortionRange" type="range" min="0.5" step="0.5" aria-label="Portionen einstellen">
+        <input id="dPortionText" type="text" inputmode="decimal" autocomplete="off">
+      </div>
+      <p id="dPortionLeer" class="hint">Trage unter „Bearbeiten“ die Portionen ein, dann kannst du die Mengen hier umrechnen.</p>
       <h3>Zutaten</h3>
       <div id="dZutaten" class="pre"></div>
       <h3>Zubereitung</h3>
       <div id="dZubereitung" class="pre"></div>
+      <p id="dZubHinweis" class="hint hidden"></p>
       <div id="dNaehrwerte" class="hidden">
         <h3>Nährwerte (ca.)</h3>
         <table class="nw"><thead id="dNwHead"></thead><tbody id="dNwBody"></tbody></table>
@@ -120,6 +131,8 @@
     <div class="card">
       <label for="fName">Name</label>
       <input id="fName" type="text" placeholder="z. B. Shakshuka">
+      <label for="fPortionen">Portionen</label>
+      <input id="fPortionen" type="text" inputmode="decimal" autocomplete="off" placeholder="Für wie viele Portionen gelten die Mengen?">
       <label for="fZutaten">Zutaten</label>
       <textarea id="fZutaten" placeholder="Eine Zutat pro Zeile"></textarea>
       <label for="fZubereitung">Zubereitung</label>
@@ -337,8 +350,62 @@
     }
   }
 
+  // ---------- Portionen ----------
+  const parseZahl = t => /^\d+([.,]\d+)?$/.test(t.trim()) ? parseFloat(t.trim().replace(',', '.')) : null;
+  const zahlText = v => String(v).replace('.', ',');
+  const portionenVon = r => {
+    const p = r.portionen || (r.naehrwerte && r.naehrwerte.portionen);
+    return p > 0 ? p : null;
+  };
+
+  const BRUCH = { '¼': 1 / 4, '⅓': 1 / 3, '½': 1 / 2, '⅔': 2 / 3, '¾': 3 / 4 };
+  const MENGE = String.raw`\d+\s*[¼⅓½⅔¾]|[¼⅓½⅔¾]|\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?`;
+  const EINHEIT = '(?:kg|g|ml|cl|l)(?![A-Za-zÄÖÜäöüß])';
+  // Menge am Zeilenanfang, z. B. „250 g …“, „3–4 Eier“, „½ TL …“, „ca. 100 ml …“
+  const ZEILE = new RegExp(`^(\\s*(?:ca\\.\\s*)?)(${MENGE})(?:(\\s*[–-]\\s*)(${MENGE}))?(\\s*)(${EINHEIT})?(?=\\s|$)`, 'i');
+
+  function mengeWert(t) {
+    let sum = 0;
+    for (const teil of t.replace(/([¼⅓½⅔¾])/, ' $1').trim().split(/\s+/)) {
+      if (teil in BRUCH) sum += BRUCH[teil];
+      else if (teil.includes('/')) { const [a, b] = teil.split('/'); sum += b > 0 ? a / b : NaN; }
+      else sum += parseFloat(teil.replace(',', '.'));
+    }
+    return sum;
+  }
+
+  function mengeText(v, einheit) {
+    const de = stellen => v.toLocaleString('de-DE', { maximumFractionDigits: stellen, useGrouping: false });
+    if (/^(kg|l)$/i.test(einheit || '')) return de(2);
+    if (einheit) return de(v >= 10 ? 0 : 1);
+    // Stück, TL, EL …: auf die nächste gängige Bruchzahl runden
+    const ganz = Math.floor(v), rest = v - ganz;
+    const [zeichen, wert] = [['', 0], ...Object.entries(BRUCH), ['', 1]]
+      .reduce((a, b) => Math.abs(b[1] - rest) < Math.abs(a[1] - rest) ? b : a);
+    const g = ganz + (wert === 1 ? 1 : 0);
+    if (!g && !zeichen) return de(2);
+    return (g || '') + zeichen;
+  }
+
+  function skaliereZutaten(text, faktor) {
+    if (faktor === 1) return text;
+    return text.split('\n').map(z => z.replace(ZEILE, (alles, vor, a, strich, b, luecke, einheit) => {
+      const x = mengeWert(a) * faktor, y = b ? mengeWert(b) * faktor : 0;
+      if (!isFinite(x) || !isFinite(y)) return alles;
+      return vor + mengeText(x, einheit) + (b ? strich + mengeText(y, einheit) : '') + luecke + (einheit || '');
+    })).join('\n');
+  }
+
+  function zeigePortionen(r, p) {
+    const base = portionenVon(r) || 1;
+    $('dZutaten').textContent = skaliereZutaten(r.zutaten || '', p / base) || '–';
+    renderNaehrwerte(r.naehrwerte, base, p);
+    $('dZubHinweis').classList.toggle('hidden', p === base || !/\d/.test(r.zubereitung || ''));
+    $('dZubHinweis').textContent = `Mengen im Zubereitungstext gelten für ${zahlText(base)} ${base === 1 ? 'Portion' : 'Portionen'}. Bei anderen Mengen können sich auch die Garzeiten ändern.`;
+  }
+
   // ---------- Nährwerte ----------
-  // Gespeichert als r.naehrwerte = { portionen, kcal, eiweiss, ..., hinweis }, Werte für das ganze Gericht
+  // Gespeichert als r.naehrwerte = { kcal, eiweiss, ..., hinweis }, Werte für das ganze Gericht (r.portionen Portionen)
   const NW = [
     { key: 'kcal', label: 'Energie', unit: 'kcal' },
     { key: 'eiweiss', label: 'Eiweiß', unit: 'g' },
@@ -347,13 +414,12 @@
     { key: 'zucker', label: 'davon Zucker', unit: 'g', sub: true },
     { key: 'ballaststoffe', label: 'Ballaststoffe', unit: 'g' }
   ];
-  const NW_FIELDS = [{ key: 'portionen', label: 'Portionen', unit: '' }, ...NW];
   const nwInput = key => $('fNw_' + key);
 
-  for (const f of NW_FIELDS) {
+  for (const f of NW) {
     const box = document.createElement('div');
     const l = document.createElement('label'); l.htmlFor = 'fNw_' + f.key;
-    l.textContent = f.unit ? `${f.label} (${f.unit})` : f.label;
+    l.textContent = `${f.label} (${f.unit})`;
     const i = document.createElement('input'); i.id = 'fNw_' + f.key; i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off';
     box.append(l, i); $('fNwGrid').append(box);
   }
@@ -363,11 +429,11 @@
     return v.toLocaleString('de-DE', { maximumFractionDigits: unit === 'kcal' ? 0 : 1 }) + ' ' + unit;
   }
 
-  function renderNaehrwerte(n) {
+  // base = Portionen im Rezept, p = eingestellte Portionen
+  function renderNaehrwerte(n, base, p) {
     const has = !!n && NW.some(f => typeof n[f.key] === 'number');
     $('dNaehrwerte').classList.toggle('hidden', !has);
     if (!has) return;
-    const p = n.portionen > 0 ? n.portionen : 1;
     const row = (cells, cls) => {
       const tr = document.createElement('tr'); if (cls) tr.className = cls;
       cells.forEach((c, i) => {
@@ -380,15 +446,16 @@
     const total = p === 1 ? 'Gesamt' : `Gesamt (${p.toLocaleString('de-DE')} Portionen)`;
     $('dNwHead').replaceChildren(row(p === 1 ? ['', total] : ['', total, 'Pro Portion'], 'head'));
     $('dNwBody').replaceChildren(...NW.map(f => {
-      const v = n[f.key], cells = [f.label, nwText(v, f.unit)];
-      if (p !== 1) cells.push(nwText(typeof v === 'number' ? v / p : v, f.unit));
+      const v = n[f.key], mal = k => nwText(typeof v === 'number' ? v * k : v, f.unit);
+      const cells = [f.label, mal(p / base)];
+      if (p !== 1) cells.push(mal(1 / base));
       return row(cells, f.sub ? 'sub' : '');
     }));
     $('dNwHinweis').textContent = n.hinweis || '';
   }
 
   function fillNaehrwerte(n) {
-    for (const f of NW_FIELDS) {
+    for (const f of NW) {
       const v = n && n[f.key];
       nwInput(f.key).value = typeof v === 'number' ? String(v).replace('.', ',') : '';
     }
@@ -398,14 +465,15 @@
   // Liest das Formular; undefined = keine Nährwerte, wirft bei ungültiger Eingabe
   function readNaehrwerte() {
     const n = {};
-    for (const f of NW_FIELDS) {
+    for (const f of NW) {
       const t = nwInput(f.key).value.trim();
       if (!t) continue;
-      if (!/^\d+([.,]\d+)?$/.test(t) || (f.key === 'portionen' && !(parseFloat(t.replace(',', '.')) > 0))) {
+      const v = parseZahl(t);
+      if (v === null) {
         nwInput(f.key).focus();
         throw new Error(`Bitte bei „${f.label}“ eine gültige Zahl eingeben (z. B. 12,5).`);
       }
-      n[f.key] = parseFloat(t.replace(',', '.'));
+      n[f.key] = v;
     }
     if (!NW.some(f => f.key in n)) return undefined;
     const h = $('fNwHinweis').value.trim();
@@ -417,9 +485,14 @@
     const r = rezepte.find(x => x.id === id); if (!r) return;
     currentId = id;
     $('dName').textContent = r.name;
-    $('dZutaten').textContent = r.zutaten || '–';
     $('dZubereitung').textContent = r.zubereitung || '–';
-    renderNaehrwerte(r.naehrwerte);
+    const base = portionenVon(r);
+    $('dPortion').classList.toggle('hidden', !base);
+    $('dPortionLeer').classList.toggle('hidden', !!base);
+    $('dPortionRange').max = Math.max(10, Math.ceil((base || 1) * 2));
+    $('dPortionRange').value = base || 1;
+    $('dPortionText').value = zahlText(base || 1);
+    zeigePortionen(r, base || 1);
     show('detailView');
   }
 
@@ -427,6 +500,7 @@
     editingId = id || null;
     const r = id ? rezepte.find(x => x.id === id) : null;
     $('fName').value = r ? r.name : '';
+    $('fPortionen').value = r && portionenVon(r) ? zahlText(portionenVon(r)) : '';
     $('fZutaten').value = r ? r.zutaten : '';
     $('fZubereitung').value = r ? r.zubereitung : '';
     fillNaehrwerte(r && r.naehrwerte);
@@ -527,13 +601,32 @@
   $('cancelBtn').addEventListener('click', () => editingId ? openDetail(editingId) : show('listView'));
   $('editBtn').addEventListener('click', () => openForm(currentId));
 
+  const aktuelles = () => rezepte.find(x => x.id === currentId);
+  $('dPortionRange').addEventListener('input', () => {
+    const p = parseFloat($('dPortionRange').value), r = aktuelles(); if (!r) return;
+    $('dPortionText').value = zahlText(p);
+    zeigePortionen(r, p);
+  });
+  $('dPortionText').addEventListener('input', () => {
+    const p = parseZahl($('dPortionText').value), r = aktuelles(); if (!r || !p) return;
+    $('dPortionRange').value = p;
+    zeigePortionen(r, p);
+  });
+  $('dPortionText').addEventListener('focus', () => $('dPortionText').select());
+
   $('saveBtn').addEventListener('click', async () => {
     const name = $('fName').value.trim();
     if (!name) { setStatus('Bitte einen Namen eingeben.', true); return; }
-    let naehrwerte;
-    try { naehrwerte = readNaehrwerte(); }
+    let naehrwerte, portionen;
+    try {
+      if ($('fPortionen').value.trim()) {
+        portionen = parseZahl($('fPortionen').value);
+        if (!portionen) { $('fPortionen').focus(); throw new Error('Bitte bei „Portionen“ eine gültige Zahl eingeben (z. B. 2).'); }
+      }
+      naehrwerte = readNaehrwerte();
+    }
     catch (e) { setStatus(e.message, true); alert(e.message); return; }
-    const entry = { name, zutaten: $('fZutaten').value.trim(), zubereitung: $('fZubereitung').value.trim(), naehrwerte };
+    const entry = { name, portionen, zutaten: $('fZutaten').value.trim(), zubereitung: $('fZubereitung').value.trim(), naehrwerte };
     $('saveBtn').disabled = true;
     let ok, id = editingId;
     if (editingId) {
