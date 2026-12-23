@@ -57,6 +57,16 @@
             padding: 6px 10px; margin: -6px -8px -6px 0; user-select: none; }
   ul.list li.dragging { opacity: .85; box-shadow: 0 6px 18px rgba(0,0,0,.2); position: relative; z-index: 3; }
   body.reorder ul.list li { cursor: default; }
+  table.nw { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.nw th, table.nw td { padding: 7px 0 7px 10px; text-align: right; border-bottom: 1px solid var(--border); font-weight: 400; }
+  table.nw td { white-space: nowrap; }
+  table.nw th:first-child { text-align: left; padding-left: 0; }
+  table.nw thead th { font-size: 14px; color: var(--muted); }
+  table.nw tr.sub th:first-child { padding-left: 14px; color: var(--muted); }
+  fieldset { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+  legend { font-weight: 600; padding: 0; }
+  .nwGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .nwGrid label { font-weight: 400; font-size: 15px; margin: 10px 0 4px; }
   #orderBtn.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 </style>
 </head>
@@ -91,6 +101,11 @@
       <div id="dZutaten" class="pre"></div>
       <h3>Zubereitung</h3>
       <div id="dZubereitung" class="pre"></div>
+      <div id="dNaehrwerte" class="hidden">
+        <h3>Nährwerte (ca.)</h3>
+        <table class="nw"><thead id="dNwHead"></thead><tbody id="dNwBody"></tbody></table>
+        <p id="dNwHinweis" class="hint pre"></p>
+      </div>
       <div class="actions">
         <button id="editBtn" class="primary">Bearbeiten</button>
         <button id="deleteBtn" class="danger">Löschen</button>
@@ -107,6 +122,13 @@
       <textarea id="fZutaten" placeholder="Eine Zutat pro Zeile"></textarea>
       <label for="fZubereitung">Zubereitung</label>
       <textarea id="fZubereitung" placeholder="Kurz beschreiben"></textarea>
+      <fieldset>
+        <legend>Nährwerte (optional)</legend>
+        <p class="hint">Werte für das ganze Gericht. Pro Portion rechnet die App selbst aus.</p>
+        <div id="fNwGrid" class="nwGrid"></div>
+        <label for="fNwHinweis">Hinweis zu den Nährwerten</label>
+        <textarea id="fNwHinweis" style="min-height: 70px" placeholder="z. B. angenommene Mengen"></textarea>
+      </fieldset>
       <div class="actions">
         <button id="saveBtn" class="primary">Speichern</button>
         <button id="cancelBtn">Abbrechen</button>
@@ -313,12 +335,89 @@
     }
   }
 
+  // ---------- Nährwerte ----------
+  // Gespeichert als r.naehrwerte = { portionen, kcal, eiweiss, ..., hinweis }, Werte für das ganze Gericht
+  const NW = [
+    { key: 'kcal', label: 'Energie', unit: 'kcal' },
+    { key: 'eiweiss', label: 'Eiweiß', unit: 'g' },
+    { key: 'fett', label: 'Fett', unit: 'g' },
+    { key: 'kohlenhydrate', label: 'Kohlenhydrate', unit: 'g' },
+    { key: 'zucker', label: 'davon Zucker', unit: 'g', sub: true },
+    { key: 'ballaststoffe', label: 'Ballaststoffe', unit: 'g' }
+  ];
+  const NW_FIELDS = [{ key: 'portionen', label: 'Portionen', unit: '' }, ...NW];
+  const nwInput = key => $('fNw_' + key);
+
+  for (const f of NW_FIELDS) {
+    const box = document.createElement('div');
+    const l = document.createElement('label'); l.htmlFor = 'fNw_' + f.key;
+    l.textContent = f.unit ? `${f.label} (${f.unit})` : f.label;
+    const i = document.createElement('input'); i.id = 'fNw_' + f.key; i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off';
+    box.append(l, i); $('fNwGrid').append(box);
+  }
+
+  function nwText(v, unit) {
+    if (typeof v !== 'number') return '–';
+    return v.toLocaleString('de-DE', { maximumFractionDigits: unit === 'kcal' ? 0 : 1 }) + ' ' + unit;
+  }
+
+  function renderNaehrwerte(n) {
+    const has = !!n && NW.some(f => typeof n[f.key] === 'number');
+    $('dNaehrwerte').classList.toggle('hidden', !has);
+    if (!has) return;
+    const p = n.portionen > 0 ? n.portionen : 1;
+    const row = (cells, cls) => {
+      const tr = document.createElement('tr'); if (cls) tr.className = cls;
+      cells.forEach((c, i) => {
+        const el = document.createElement(i === 0 || cls === 'head' ? 'th' : 'td');
+        if (c) el.scope = cls === 'head' ? 'col' : 'row';
+        el.textContent = c; tr.append(el);
+      });
+      return tr;
+    };
+    const total = p === 1 ? 'Gesamt' : `Gesamt (${p.toLocaleString('de-DE')} Portionen)`;
+    $('dNwHead').replaceChildren(row(p === 1 ? ['', total] : ['', total, 'Pro Portion'], 'head'));
+    $('dNwBody').replaceChildren(...NW.map(f => {
+      const v = n[f.key], cells = [f.label, nwText(v, f.unit)];
+      if (p !== 1) cells.push(nwText(typeof v === 'number' ? v / p : v, f.unit));
+      return row(cells, f.sub ? 'sub' : '');
+    }));
+    $('dNwHinweis').textContent = n.hinweis || '';
+  }
+
+  function fillNaehrwerte(n) {
+    for (const f of NW_FIELDS) {
+      const v = n && n[f.key];
+      nwInput(f.key).value = typeof v === 'number' ? String(v).replace('.', ',') : '';
+    }
+    $('fNwHinweis').value = (n && n.hinweis) || '';
+  }
+
+  // Liest das Formular; undefined = keine Nährwerte, wirft bei ungültiger Eingabe
+  function readNaehrwerte() {
+    const n = {};
+    for (const f of NW_FIELDS) {
+      const t = nwInput(f.key).value.trim();
+      if (!t) continue;
+      if (!/^\d+([.,]\d+)?$/.test(t) || (f.key === 'portionen' && !(parseFloat(t.replace(',', '.')) > 0))) {
+        nwInput(f.key).focus();
+        throw new Error(`Bitte bei „${f.label}“ eine gültige Zahl eingeben (z. B. 12,5).`);
+      }
+      n[f.key] = parseFloat(t.replace(',', '.'));
+    }
+    if (!NW.some(f => f.key in n)) return undefined;
+    const h = $('fNwHinweis').value.trim();
+    if (h) n.hinweis = h;
+    return n;
+  }
+
   function openDetail(id) {
     const r = rezepte.find(x => x.id === id); if (!r) return;
     currentId = id;
     $('dName').textContent = r.name;
     $('dZutaten').textContent = r.zutaten || '–';
     $('dZubereitung').textContent = r.zubereitung || '–';
+    renderNaehrwerte(r.naehrwerte);
     show('detailView');
   }
 
@@ -328,6 +427,7 @@
     $('fName').value = r ? r.name : '';
     $('fZutaten').value = r ? r.zutaten : '';
     $('fZubereitung').value = r ? r.zubereitung : '';
+    fillNaehrwerte(r && r.naehrwerte);
     show('formView');
     $('fName').focus();
   }
@@ -417,7 +517,10 @@
   $('saveBtn').addEventListener('click', async () => {
     const name = $('fName').value.trim();
     if (!name) { setStatus('Bitte einen Namen eingeben.', true); return; }
-    const entry = { name, zutaten: $('fZutaten').value.trim(), zubereitung: $('fZubereitung').value.trim() };
+    let naehrwerte;
+    try { naehrwerte = readNaehrwerte(); }
+    catch (e) { setStatus(e.message, true); alert(e.message); return; }
+    const entry = { name, zutaten: $('fZutaten').value.trim(), zubereitung: $('fZubereitung').value.trim(), naehrwerte };
     $('saveBtn').disabled = true;
     let ok, id = editingId;
     if (editingId) {
