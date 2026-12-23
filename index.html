@@ -33,6 +33,8 @@
                     border: 1px solid var(--border); background: var(--card); color: var(--text); }
   textarea { min-height: 120px; resize: vertical; }
   label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  /* Kein type="password": sonst trägt der Browser den Benutzernamen ins Suchfeld ein */
+  .geheim { -webkit-text-security: disc; }
   .search { margin-top: 10px; max-width: 720px; margin-left: auto; margin-right: auto; }
   ul.list { list-style: none; padding: 0; margin: 0; }
   ul.list li { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
@@ -80,7 +82,7 @@
     <button id="settingsBtn" class="icon" aria-label="Einstellungen" title="Einstellungen">⚙</button>
   </div>
   <div class="search" id="searchWrap">
-    <input id="search" type="search" placeholder="Suchen nach Name oder Zutat …" autocomplete="off">
+    <input id="search" type="search" name="rz-suche" placeholder="Suchen nach Name oder Zutat …" autocomplete="off">
   </div>
 </header>
 
@@ -144,7 +146,7 @@
       <label for="sRepo">Privates Rezepte-Projekt</label>
       <input id="sRepo" type="text" value="rezepte_daten" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label for="sToken">Schlüssel (Token)</label>
-      <input id="sToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+      <input id="sToken" class="geheim" type="text" name="rz-schluessel" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
       <p class="hint">Der Schlüssel wird nur in diesem Browser auf diesem Gerät gespeichert.</p>
       <div class="actions">
         <button id="sSaveBtn" class="primary">Speichern und laden</button>
