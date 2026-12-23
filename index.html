@@ -8,127 +8,205 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
-  :root {
-    --bg: #f7f5f0; --card: #fff; --text: #222; --muted: #6b6b6b;
-    --accent: #2f6b4f; --accent-text: #fff; --border: #e2ded5; --danger: #b3261e;
-  }
+  @font-face { font-family: Gabarito; src: url(fonts/gabarito.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+  @font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+  :root { color-scheme: light dark;
+    --bg: #fff; --soft: #f1f0ec; --text: #1b1a17; --muted: #5f5b52; --line: #e4e1d9;
+    --strong: #1b1a17; --strong-text: #fff; --danger: #b3261e; --focus: #2457c5;
+    --kopf: Gabarito, system-ui, sans-serif; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #181a19; --card: #232625; --text: #ececec; --muted: #a0a0a0;
-            --accent: #5fae86; --accent-text: #0e1a14; --border: #333836; --danger: #ef8a83; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         background: var(--bg); color: var(--text); font-size: 17px; line-height: 1.45; }
-  header { position: sticky; top: 0; z-index: 2; background: var(--bg);
-           padding: 14px 16px 10px; border-bottom: 1px solid var(--border); }
-  .bar { display: flex; align-items: center; gap: 8px; max-width: 720px; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 0; flex: 1; }
-  main { max-width: 720px; margin: 0 auto; padding: 12px 16px 96px; }
-  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer;
-           background: var(--card); color: var(--text); border: 1px solid var(--border); }
-  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  button.danger { color: var(--danger); }
-  button.icon { padding: 8px 11px; }
-  input, textarea { font: inherit; width: 100%; padding: 11px 12px; border-radius: 10px;
-                    border: 1px solid var(--border); background: var(--card); color: var(--text); }
-  textarea { min-height: 120px; resize: vertical; }
-  label { display: block; font-weight: 600; margin: 14px 0 6px; }
-  /* Kein type="password": sonst trägt der Browser den Benutzernamen ins Suchfeld ein */
-  .geheim { -webkit-text-security: disc; }
-  .search { margin-top: 10px; max-width: 720px; margin-left: auto; margin-right: auto; }
-  ul.list { list-style: none; padding: 0; margin: 0; }
-  ul.list li { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-               margin-bottom: 8px; padding: 14px 16px; cursor: pointer; }
-  ul.list li .sub { color: var(--muted); font-size: 14px; margin-top: 2px;
-                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-  .card h2 { margin: 0 0 8px; font-size: 22px; }
-  .card h3 { margin: 16px 0 6px; font-size: 16px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .pre { white-space: pre-wrap; }
-  .actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
-  .fab { position: fixed; right: 18px; bottom: 18px; border-radius: 999px; padding: 14px 20px;
-         box-shadow: 0 4px 14px rgba(0,0,0,.18); font-weight: 600; }
-  .muted { color: var(--muted); }
-  .status { font-size: 14px; color: var(--muted); margin: 6px 0 10px; min-height: 1em; }
-  .status.err { color: var(--danger); }
+    :root { --bg: #191816; --soft: #272521; --text: #f3f1eb; --muted: #b5b0a4; --line: #3a3731;
+            --strong: #f3f1eb; --strong-text: #191816; --danger: #ff9c93; --focus: #8fb0ff; } }
+  /* Farben der Gerichte: --f Fläche, --t Schrift darauf */
+  .f-rot { --f: #c4321f; --t: #fff; } .f-gelb { --f: #ffc93c; --t: #1b1a17; }
+  .f-gruen { --f: #17663f; --t: #fff; } .f-blau { --f: #2457c5; --t: #fff; }
+  .f-rosa { --f: #ffbfca; --t: #1b1a17; } .f-petrol { --f: #0d6470; --t: #fff; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; font: 17px/1.5 Figtree, system-ui, sans-serif; background: var(--bg); color: var(--text); overflow-wrap: break-word; }
+  h1, h2, h3 { font-family: var(--kopf); line-height: 1.08; margin: 0; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .hidden { display: none !important; }
-  .hint { font-size: 14px; color: var(--muted); margin-top: 6px; }
-  ul.list li.row { display: flex; align-items: center; gap: 10px; }
-  ul.list li.row .txt { flex: 1; min-width: 0; }
-  .handle { touch-action: none; cursor: grab; font-size: 22px; color: var(--muted);
-            padding: 6px 10px; margin: -6px -8px -6px 0; user-select: none; }
-  ul.list li.dragging { opacity: .85; box-shadow: 0 6px 18px rgba(0,0,0,.2); position: relative; z-index: 3; }
-  body.reorder ul.list li { cursor: default; }
-  table.nw { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  table.nw th, table.nw td { padding: 7px 0 7px 10px; text-align: right; border-bottom: 1px solid var(--border); font-weight: 400; }
-  table.nw td { white-space: nowrap; }
-  table.nw th:first-child { text-align: left; padding-left: 0; }
-  table.nw thead th { font-size: 14px; color: var(--muted); }
-  table.nw tr.sub th:first-child { padding-left: 14px; color: var(--muted); }
-  .portion { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
-  .portion label { margin: 0; }
-  .portion input[type=range] { flex: 1; min-width: 0; padding: 0; height: 32px; border: 0; background: none; accent-color: var(--accent); }
-  .portion input[type=text] { width: 70px; text-align: center; }
-  fieldset { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
-  legend { font-weight: 600; padding: 0; }
-  .nwGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-  .nwGrid label { font-weight: 400; font-size: 15px; margin: 10px 0 4px; }
-  #orderBtn.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .muted { color: var(--muted); }
+  .pre { white-space: pre-wrap; }
+  .hint { font-size: 15px; color: var(--muted); margin: 8px 0 0; }
+
+  button { font: 600 16px Figtree, system-ui, sans-serif; min-height: 48px; padding: 0 22px; border: 0; border-radius: 24px;
+           cursor: pointer; background: var(--soft); color: var(--text); }
+  button.primary { background: var(--strong); color: var(--strong-text); }
+  button.danger { background: none; color: var(--danger); }
+  button.icon { width: 48px; padding: 0; font-size: 20px; flex: none; }
+  #orderBtn.on { width: auto; padding: 0 20px; font-size: 16px; background: var(--strong); color: var(--strong-text); }
+  input, textarea, select { font: inherit; color: var(--text); width: 100%; min-height: 50px; padding: 11px 16px;
+           border: 2px solid transparent; border-radius: 16px; background: var(--soft); }
+  textarea { min-height: 150px; resize: vertical; }
+  ::placeholder { color: var(--muted); opacity: 1; }
+  label { display: block; font-weight: 600; margin: 18px 0 6px; }
+  .actions { display: flex; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+
+  header { max-width: 1336px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 48px) 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  h1 { flex: 1 1 auto; font-weight: 800; font-size: clamp(34px, 5vw, 46px); }
+  .tools { display: flex; gap: 8px; }
+  .search { flex: 0 1 300px; }
+  .search input { min-height: 48px; border-radius: 24px; padding: 0 20px; }
+  .status { max-width: 1336px; margin: 0 auto; padding: 10px clamp(16px, 4vw, 48px); min-height: 24px; font-size: 15px; color: var(--muted); }
+  .status:empty { display: none; }
+  .status.err { color: var(--danger); }
+  .wrap { max-width: 1336px; margin: 0 auto; padding: 26px clamp(16px, 4vw, 48px) 64px; }
+
+  /* Übersicht */
+  ul.list { list-style: none; padding: 0; margin: 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); }
+  .karte, .neu { width: 100%; height: 336px; border-radius: 28px; padding: 24px; }
+  .karte { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+           text-align: left; background: var(--f); color: var(--t); }
+  .karte svg { position: absolute; right: -34px; bottom: -44px; width: 262px; height: 262px; transition: transform .3s ease; }
+  .karte:hover svg { transform: rotate(-8deg) scale(1.04); }
+  .karte .name { position: relative; font: 700 29px/1.08 var(--kopf); max-width: 300px; hyphens: manual; }
+  .karte .werte { position: relative; line-height: 1.4; white-space: pre-line; }
+  .neu { background: none; border: 3px dashed var(--line); font: 700 23px var(--kopf); }
+  .neu span { display: block; font-size: 60px; line-height: 1; font-weight: 500; }
+  /* Reihenfolge ändern: schmale Zeilen statt Karten */
+  body.reorder ul.list { display: block; max-width: 720px; }
+  li.zeile { display: flex; align-items: center; gap: 14px; padding: 10px 8px 10px 12px; margin-bottom: 8px; border-radius: 20px; background: var(--f); color: var(--t); }
+  li.zeile svg { flex: none; width: 56px; height: 56px; }
+  li.zeile b { flex: 1; font: 700 20px/1.15 var(--kopf); }
+  .handle { touch-action: none; cursor: grab; font-size: 24px; padding: 8px 16px; user-select: none; }
+  li.dragging { opacity: .92; box-shadow: 0 8px 22px rgba(0,0,0,.3); position: relative; z-index: 3; }
+
+  /* Rezept mit Seitenleiste */
+  #detailView { display: flex; align-items: stretch; min-height: 100vh; }
+  #leiste { flex: 0 0 316px; background: var(--soft); padding: 28px 16px; }
+  #leiste > div { position: sticky; top: 28px; display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 56px); }
+  #alleBtn { background: none; min-height: 44px; padding: 0 12px; text-align: left; font: 700 24px var(--kopf); }
+  #leiste .search { flex: none; } #leiste .search input { background: var(--bg); }
+  #nav { list-style: none; margin: 0; padding: 3px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  #nav button { width: 100%; height: auto; min-height: 76px; padding: 8px 12px; border-radius: 20px; display: flex; align-items: center; gap: 12px; text-align: left; background: none; line-height: 1.25; }
+  #nav button:hover { background: var(--bg); }
+  #nav button[aria-current] { background: var(--f); color: var(--t); }
+  #nav svg { flex: none; width: 60px; height: 60px; }
+  #nav small { display: block; font-size: 14px; font-weight: 500; margin-top: 2px; }
+  #rezept { flex: 1; }
+  .kopf { background: var(--f); color: var(--t); overflow: hidden; display: flex; flex-wrap: wrap; column-gap: 24px; padding: 0 clamp(16px, 4vw, 48px); }
+  .kopf > div { flex: 1 1 360px; padding: 40px 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 24px; }
+  .kopf h2 { font-weight: 800; font-size: clamp(38px, 5vw, 62px); line-height: 1; }
+  .kopf .bild { flex: 1 1 300px; min-height: 310px; position: relative; padding: 0; }
+  .kopf .bild svg { position: absolute; left: 50%; top: 24px; width: 390px; height: 390px; margin-left: -195px; }
+  #dBack { display: none; background: #fff; color: #1b1a17; }
+  .portion { display: flex; align-items: center; gap: 6px; background: #fff; color: #1b1a17; border-radius: 30px; padding: 6px; }
+  .portion button { background: #1b1a17; color: #fff; font: 700 25px/1 var(--kopf); }
+  .portion label { margin: 0 10px 0 0; }
+  .portion input { width: 58px; min-height: 48px; padding: 0; text-align: center; background: none; color: inherit; font-weight: 700; font-size: 20px; }
+  .kopf .hint { color: inherit; margin: 0; }
+  .inhalt { padding: 28px clamp(16px, 4vw, 48px) 56px; max-width: 1140px; }
+  #dNw { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 12px; margin: 0; }
+  #dNw div { border-radius: 22px; padding: 16px 18px; color: #1b1a17; }
+  #dNw dt { font-weight: 600; font-size: 16px; }
+  #dNw dd { margin: 4px 0 0; font: 700 31px/1.05 var(--kopf); }
+  #dNw dd small { font-size: 18px; }
+  #dNw dd + dd { font: 500 14px/1.35 Figtree, system-ui, sans-serif; margin-top: 6px; }
+  .n-kcal { background: #1b1a17; color: #fff !important; } .n-eiweiss { background: #ffc93c; } .n-kohlenhydrate { background: #ffbfca; }
+  .n-fett { background: #cfe0ff; } .n-ballaststoffe { background: #d3efdd; }
+  @media (prefers-color-scheme: dark) { .n-kcal { background: #3a3731; } }
+  .spalten { display: flex; flex-wrap: wrap; gap: 36px 48px; margin-top: 36px; }
+  .spalten > section { flex: 1 1 280px; } .spalten > section + section { flex: 1.6 1 360px; }
+  .spalten h3 { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
+  #dZutaten { list-style: none; margin: 0; padding: 0; }
+  #dZutaten li { display: flex; gap: 14px; padding: 11px 0; border-bottom: 2px solid var(--line); }
+  #dZutaten strong { flex: 0 0 78px; }
+  #dZubereitung { display: flex; flex-direction: column; gap: 20px; }
+  #dZubereitung p { margin: 0; max-width: 62ch; }
+  .schritt { display: flex; gap: 16px; }
+  .schritt > span { flex: none; width: 40px; height: 40px; border-radius: 20px; background: var(--f); color: var(--t); display: grid; place-items: center; font: 700 20px var(--kopf); }
+  .schritt h4 { margin: 7px 0 3px; font: 700 20px/1.2 var(--kopf); }
+
+  .form { max-width: 720px; }
+  fieldset { border: 0; padding: 0; margin: 26px 0 0; }
+  legend { font: 700 23px var(--kopf); padding: 0; }
+  .nwGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .geheim { -webkit-text-security: disc; }
+
+  @media (max-width: 860px) {
+    #leiste { display: none; }
+    #dBack { display: block; }
+    .kopf > div { padding: 18px 0 0; gap: 16px; flex-basis: 100%; }
+    .kopf .bild { min-height: 230px; flex-basis: 100%; }
+    .kopf .bild svg { width: 320px; height: 320px; margin-left: -160px; }
+    #searchWrap { flex: 1 1 100%; order: 3; }
+    #addBtn { position: fixed; right: 16px; bottom: 16px; z-index: 4; min-height: 56px; border-radius: 28px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+    .wrap { padding-bottom: 96px; }
+    #dNw { grid-template-columns: 1fr 1fr; }
+    #dNw .n-kcal { grid-column: 1 / -1; }
+    .karte, .neu { height: 290px; } .neu { height: 150px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<script src="bilder.js"></script>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <button id="backBtn" class="icon hidden" aria-label="Zurück">←</button>
-    <h1 id="title">Meine Rezepte</h1>
+<header id="kopfzeile">
+  <button id="backBtn" class="icon hidden" aria-label="Zurück">←</button>
+  <h1 id="title">Meine Rezepte</h1>
+  <div class="tools">
     <button id="orderBtn" class="icon" aria-label="Reihenfolge ändern" title="Reihenfolge ändern">⇅</button>
     <button id="reloadBtn" class="icon" aria-label="Neu laden" title="Neu laden">⟳</button>
     <button id="settingsBtn" class="icon" aria-label="Einstellungen" title="Einstellungen">⚙</button>
   </div>
+  <!-- Kein Passwortfeld auf der Seite und Suche schreibgeschützt: sonst trägt der Browser den Benutzernamen ein -->
   <div class="search" id="searchWrap">
-    <input id="search" type="search" name="rz-suche" readonly placeholder="Suchen nach Name oder Zutat …" autocomplete="off">
+    <input id="search" type="search" name="rz-suche" readonly placeholder="Gericht oder Zutat" aria-label="Suche" autocomplete="off">
   </div>
+  <button id="addBtn" class="primary">Neues Gericht</button>
 </header>
+<div id="status" class="status" role="status"></div>
 
 <main>
-  <div id="status" class="status"></div>
-
-  <!-- Liste -->
-  <section id="listView">
+  <!-- Übersicht -->
+  <section id="listView" class="wrap">
     <ul id="list" class="list"></ul>
-    <p id="empty" class="muted hidden">Noch keine Gerichte. Tippe auf „+ Neues Gericht“.</p>
   </section>
 
-  <!-- Detail -->
+  <!-- Rezept -->
   <section id="detailView" class="hidden">
-    <div class="card">
-      <h2 id="dName"></h2>
-      <div id="dPortion" class="portion">
-        <label for="dPortionText">Portionen</label>
-        <input id="dPortionRange" type="range" min="0.5" step="0.5" aria-label="Portionen einstellen">
-        <input id="dPortionText" type="text" inputmode="decimal" autocomplete="off">
+    <nav id="leiste" aria-label="Alle Rezepte"><div>
+      <button id="alleBtn">← Alle Rezepte</button>
+      <div class="search"><input id="search2" type="search" name="rz-suche-2" readonly placeholder="Gericht oder Zutat" aria-label="Suche" autocomplete="off"></div>
+      <ul id="nav"></ul>
+      <button id="addBtn2" class="primary">Neues Gericht</button>
+    </div></nav>
+    <article id="rezept">
+      <div class="kopf">
+        <div>
+          <button id="dBack">← Alle Rezepte</button>
+          <h2 id="dName"></h2>
+          <div id="dPortion" class="portion">
+            <button id="dMinus" class="icon" aria-label="Weniger Portionen">−</button>
+            <input id="dPortionText" type="text" inputmode="decimal" autocomplete="off">
+            <label for="dPortionText">Portionen</label>
+            <button id="dPlus" class="icon" aria-label="Mehr Portionen">+</button>
+          </div>
+          <p id="dPortionLeer" class="hint">Trage unter „Bearbeiten“ die Portionen ein, dann kannst du die Mengen hier umrechnen.</p>
+        </div>
+        <div class="bild" id="dBild"></div>
       </div>
-      <p id="dPortionLeer" class="hint">Trage unter „Bearbeiten“ die Portionen ein, dann kannst du die Mengen hier umrechnen.</p>
-      <h3>Zutaten</h3>
-      <div id="dZutaten" class="pre"></div>
-      <h3>Zubereitung</h3>
-      <div id="dZubereitung" class="pre"></div>
-      <p id="dZubHinweis" class="hint hidden"></p>
-      <div id="dNaehrwerte" class="hidden">
-        <h3>Nährwerte (ca.)</h3>
-        <table class="nw"><thead id="dNwHead"></thead><tbody id="dNwBody"></tbody></table>
-        <p id="dNwHinweis" class="hint pre"></p>
+      <div class="inhalt">
+        <div id="dNaehrwerte">
+          <dl id="dNw"></dl>
+          <p id="dNwHinweis" class="hint pre"></p>
+        </div>
+        <div class="spalten">
+          <section><h3>Zutaten</h3><ul id="dZutaten"></ul></section>
+          <section><h3>Zubereitung</h3><div id="dZubereitung"></div><p id="dZubHinweis" class="hint hidden"></p></section>
+        </div>
+        <div class="actions">
+          <button id="editBtn" class="primary">Bearbeiten</button>
+          <button id="deleteBtn" class="danger">Löschen</button>
+        </div>
       </div>
-      <div class="actions">
-        <button id="editBtn" class="primary">Bearbeiten</button>
-        <button id="deleteBtn" class="danger">Löschen</button>
-      </div>
-    </div>
+    </article>
   </section>
 
   <!-- Formular -->
-  <section id="formView" class="hidden">
-    <div class="card">
+  <section id="formView" class="wrap hidden">
+    <div class="form">
       <label for="fName">Name</label>
       <input id="fName" type="text" placeholder="z. B. Shakshuka">
       <label for="fPortionen">Portionen</label>
@@ -137,6 +215,11 @@
       <textarea id="fZutaten" placeholder="Eine Zutat pro Zeile"></textarea>
       <label for="fZubereitung">Zubereitung</label>
       <textarea id="fZubereitung" placeholder="Kurz beschreiben"></textarea>
+      <p class="hint">Für nummerierte Schritte: Schritte durch eine Leerzeile trennen und jeweils eine kurze Überschrift in die erste Zeile schreiben.</p>
+      <div class="nwGrid">
+        <div><label for="fFarbe">Farbe</label><select id="fFarbe"></select></div>
+        <div><label for="fBild">Bild</label><select id="fBild"></select></div>
+      </div>
       <fieldset>
         <legend>Nährwerte (optional)</legend>
         <p class="hint">Werte für das ganze Gericht. Pro Portion rechnet die App selbst aus.</p>
@@ -152,8 +235,8 @@
   </section>
 
   <!-- Einstellungen -->
-  <section id="settingsView" class="hidden">
-    <div class="card">
+  <section id="settingsView" class="wrap hidden">
+    <div class="form">
       <label for="sOwner">GitHub-Benutzername</label>
       <input id="sOwner" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label for="sRepo">Privates Rezepte-Projekt</label>
@@ -169,8 +252,6 @@
     </div>
   </section>
 </main>
-
-<button id="addBtn" class="primary fab">+ Neues Gericht</button>
 
 <script>
 (() => {
@@ -189,6 +270,7 @@
   let currentId = null;    // aktuell geöffnetes Gericht
   let editingId = null;    // null = neues Gericht
   let reorderMode = false;
+  let aktuellePortionen = 1;
 
   // ---------- UTF-8 <-> Base64 ----------
   function toB64(str) {
@@ -308,7 +390,10 @@
   function show(view) {
     for (const v of ['listView', 'detailView', 'formView', 'settingsView']) $(v).classList.toggle('hidden', v !== view);
     const isList = view === 'listView';
+    $('kopfzeile').classList.toggle('hidden', view === 'detailView');
     $('searchWrap').classList.toggle('hidden', !isList);
+    $('reloadBtn').classList.toggle('hidden', !isList);
+    $('settingsBtn').classList.toggle('hidden', !isList);
     $('addBtn').classList.toggle('hidden', !isList);
     $('backBtn').classList.toggle('hidden', isList);
     $('orderBtn').classList.toggle('hidden', !isList);
@@ -320,6 +405,41 @@
 
   const norm = s => (s || '').toLocaleLowerCase('de').normalize('NFC');
 
+  // ---------- Farben und Bilder ----------
+  const FARBEN = { rot: 'Rot', gelb: 'Gelb', gruen: 'Grün', blau: 'Blau', rosa: 'Rosa', petrol: 'Petrol' };
+  const BILDNAMEN = { teller: 'Leerer Teller', shakshuka: 'Shakshuka', curry: 'Curry', penne: 'Penne mit Tofu', kaiserschmarrn: 'Kaiserschmarrn', linsen: 'Linsen mit Tofu' };
+  const hat = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  function farbeVon(r) {
+    if (hat(FARBEN, r.farbe || '')) return r.farbe;
+    return Object.keys(FARBEN)[Math.max(0, rezepte.indexOf(r)) % 6];
+  }
+  function seltensteFarbe() {
+    const n = k => rezepte.filter(r => farbeVon(r) === k).length;
+    return Object.keys(FARBEN).reduce((a, b) => n(b) < n(a) ? b : a);
+  }
+  function bildVon(r) {
+    const bilder = window.BILDER || {}, svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = bilder[hat(bilder, r.bild || '') ? r.bild : 'teller'] || '';  // nur eigene Zeichnungen aus bilder.js
+    return svg;
+  }
+  for (const [id, liste] of [['fFarbe', FARBEN], ['fBild', BILDNAMEN]])
+    for (const k in liste) $(id).append(new Option(liste[k], k));
+
+  function el(tag, text, cls) {
+    const e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+  // kcal und Eiweiß pro Portion
+  function kurzwerte(r) {
+    const n = r.naehrwerte || {}, p = portionenVon(r) || 1, t = [];
+    if (typeof n.kcal === 'number') t.push(nwText(n.kcal / p, 'kcal'));
+    if (typeof n.eiweiss === 'number') t.push(nwText(n.eiweiss / p, 'g') + ' Eiweiß');
+    return t;
+  }
+
   function render() {
     const q = norm($('search').value.trim());
     const items = reorderMode ? rezepte.slice()
@@ -327,27 +447,41 @@
     const ul = $('list');
     ul.replaceChildren();
     for (const r of items) {
-      const li = document.createElement('li'); li.className = 'row'; li.dataset.id = r.id;
-      const txt = document.createElement('div'); txt.className = 'txt';
-      const n = document.createElement('div'); n.textContent = r.name || '(ohne Namen)';
-      const sub = document.createElement('div'); sub.className = 'sub';
-      sub.textContent = (r.zutaten || '').split('\n').map(s => s.trim()).filter(Boolean).join(', ');
-      txt.append(n, sub); li.append(txt);
+      const li = document.createElement('li'); li.dataset.id = r.id;
       if (reorderMode) {
-        const h = document.createElement('span'); h.className = 'handle'; h.textContent = '☰';
+        li.className = 'zeile f-' + farbeVon(r);
+        const h = el('span', '☰', 'handle');
         h.setAttribute('aria-label', 'Ziehen zum Verschieben');
         h.addEventListener('pointerdown', e => startDrag(e, li));
-        li.append(h);
+        li.append(bildVon(r), el('b', r.name || '(ohne Namen)'), h);
       } else {
-        li.addEventListener('click', () => openDetail(r.id));
+        const b = el('button', '', 'karte f-' + farbeVon(r));
+        b.append(bildVon(r), el('span', r.name || '(ohne Namen)', 'name'), el('span', kurzwerte(r).join('\n'), 'werte'));
+        b.addEventListener('click', () => openDetail(r.id));
+        li.append(b);
       }
       ul.append(li);
     }
-    $('empty').classList.toggle('hidden', rezepte.length > 0);
-    if (rezepte.length > 0 && items.length === 0) {
-      const li = document.createElement('li'); li.className = 'muted'; li.style.cursor = 'default';
-      li.textContent = 'Nichts gefunden.'; ul.append(li);
+    if (!reorderMode && q && !items.length) ul.append(el('li', 'Nichts gefunden.', 'muted'));
+    if (!reorderMode && !q) {
+      const li = el('li'), b = el('button', '', 'neu');
+      b.append(el('span', '+'), 'Neues Gericht');
+      b.addEventListener('click', () => openForm(null));
+      li.append(b); ul.append(li);
     }
+    renderLeiste(items);
+  }
+
+  function renderLeiste(items) {
+    $('nav').replaceChildren(...items.map(r => {
+      const li = el('li'), b = el('button', '', 'f-' + farbeVon(r)), t = el('span', r.name || '(ohne Namen)');
+      t.append(el('small', kurzwerte(r).join(', ')));
+      if (r.id === currentId) b.setAttribute('aria-current', 'page');
+      b.append(bildVon(r), t);
+      b.addEventListener('click', () => openDetail(r.id));
+      li.append(b); return li;
+    }));
+    if (!items.length) $('nav').append(el('li', 'Nichts gefunden.', 'muted'));
   }
 
   // ---------- Portionen ----------
@@ -396,9 +530,34 @@
     })).join('\n');
   }
 
+  // Trennt „250 g Tofu“ in Menge und Zutat
+  const TEIL = new RegExp(`^\\s*((?:ca\\.\\s*)?(?:${MENGE})(?:\\s*[–-]\\s*(?:${MENGE}))?(?:\\s*(?:${EINHEIT}|(?:TL|EL|Dosen?|Prisen?|Tassen?|Becher|Packung(?:en)?|Bund|Zehen?|Scheiben?|Blöcke|Block|Stück)(?=\\s)))?)\\s+(.+)$`, 'i');
+  function zeigeZutaten(text) {
+    $('dZutaten').replaceChildren(...text.split('\n').filter(z => z.trim()).map(z => {
+      const m = z.match(TEIL), li = el('li');
+      li.append(el('strong', m ? m[1].trim() : ''), el('span', m ? m[2] : z.trim()));
+      return li;
+    }));
+    if (!text.trim()) $('dZutaten').append(el('li', '–'));
+  }
+
+  // Absatz mit kurzer erster Zeile = nummerierter Schritt mit Überschrift, sonst normaler Absatz
+  function zeigeZubereitung(text) {
+    let nr = 0;
+    $('dZubereitung').replaceChildren(...(text.trim() || '–').split(/\n\s*\n/).map(a => {
+      const [kopf, ...rest] = a.trim().split('\n');
+      if (!rest.length || kopf.length > 45 || /[.,;:]$/.test(kopf.trim())) return el('p', a.trim(), 'pre');
+      const d = el('div', '', 'schritt'), t = el('div');
+      t.append(el('h4', kopf.trim()), el('p', rest.join('\n').trim(), 'pre'));
+      d.append(el('span', String(++nr)), t);
+      return d;
+    }));
+  }
+
   function zeigePortionen(r, p) {
     const base = portionenVon(r) || 1;
-    $('dZutaten').textContent = skaliereZutaten(r.zutaten || '', p / base) || '–';
+    aktuellePortionen = p;
+    zeigeZutaten(skaliereZutaten(r.zutaten || '', p / base));
     renderNaehrwerte(r.naehrwerte, base, p);
     $('dZubHinweis').classList.toggle('hidden', p === base || !/\d/.test(r.zubereitung || ''));
     $('dZubHinweis').textContent = `Mengen im Zubereitungstext gelten für ${zahlText(base)} ${base === 1 ? 'Portion' : 'Portionen'}. Bei anderen Mengen können sich auch die Garzeiten ändern.`;
@@ -434,22 +593,16 @@
     const has = !!n && NW.some(f => typeof n[f.key] === 'number');
     $('dNaehrwerte').classList.toggle('hidden', !has);
     if (!has) return;
-    const row = (cells, cls) => {
-      const tr = document.createElement('tr'); if (cls) tr.className = cls;
-      cells.forEach((c, i) => {
-        const el = document.createElement(i === 0 || cls === 'head' ? 'th' : 'td');
-        if (c) el.scope = cls === 'head' ? 'col' : 'row';
-        el.textContent = c; tr.append(el);
-      });
-      return tr;
-    };
-    const total = p === 1 ? 'Gesamt' : `Gesamt (${p.toLocaleString('de-DE')} Portionen)`;
-    $('dNwHead').replaceChildren(row(p === 1 ? ['', total] : ['', total, 'Pro Portion'], 'head'));
-    $('dNwBody').replaceChildren(...NW.map(f => {
-      const v = n[f.key], mal = k => nwText(typeof v === 'number' ? v * k : v, f.unit);
-      const cells = [f.label, mal(p / base)];
-      if (p !== 1) cells.push(mal(1 / base));
-      return row(cells, f.sub ? 'sub' : '');
+    const val = (key, k) => typeof n[key] === 'number' ? n[key] * k : null;
+    $('dNw').replaceChildren(...NW.filter(f => !f.sub && val(f.key, 1) !== null).map(f => {
+      const d = el('div', '', 'n-' + f.key), [zahl, einheit] = nwText(val(f.key, p / base), f.unit).split(' ');
+      const dd = el('dd', zahl + ' '); dd.append(el('small', einheit));
+      d.append(el('dt', f.label), dd);
+      const info = [];
+      if (p !== 1) info.push(nwText(val(f.key, 1 / base), f.unit) + ' pro Portion');
+      if (f.key === 'kohlenhydrate' && val('zucker', 1) !== null) info.push('davon Zucker ' + nwText(val('zucker', p / base), 'g'));
+      if (info.length) d.append(el('dd', info.join('\n'), 'pre'));
+      return d;
     }));
     $('dNwHinweis').textContent = n.hinweis || '';
   }
@@ -485,14 +638,15 @@
     const r = rezepte.find(x => x.id === id); if (!r) return;
     currentId = id;
     $('dName').textContent = r.name;
-    $('dZubereitung').textContent = r.zubereitung || '–';
+    $('rezept').className = 'f-' + farbeVon(r);
+    $('dBild').replaceChildren(bildVon(r));
+    zeigeZubereitung(r.zubereitung || '');
     const base = portionenVon(r);
     $('dPortion').classList.toggle('hidden', !base);
     $('dPortionLeer').classList.toggle('hidden', !!base);
-    $('dPortionRange').max = Math.max(10, Math.ceil((base || 1) * 2));
-    $('dPortionRange').value = base || 1;
     $('dPortionText').value = zahlText(base || 1);
     zeigePortionen(r, base || 1);
+    render();
     show('detailView');
   }
 
@@ -503,6 +657,8 @@
     $('fPortionen').value = r && portionenVon(r) ? zahlText(portionenVon(r)) : '';
     $('fZutaten').value = r ? r.zutaten : '';
     $('fZubereitung').value = r ? r.zubereitung : '';
+    $('fFarbe').value = r ? farbeVon(r) : seltensteFarbe();
+    $('fBild').value = r && hat(BILDNAMEN, r.bild || '') ? r.bild : 'teller';
     fillNaehrwerte(r && r.naehrwerte);
     show('formView');
     $('fName').focus();
@@ -524,7 +680,7 @@
     $('orderBtn').textContent = on ? 'Fertig' : '⇅';
     $('searchWrap').classList.toggle('hidden', on);
     $('addBtn').classList.toggle('hidden', on);
-    if (on) { $('search').value = ''; setStatus('Gerichte am ☰ ziehen, um sie zu verschieben.'); }
+    if (on) { $('search').value = $('search2').value = ''; setStatus('Gerichte am ☰ ziehen, um sie zu verschieben.'); }
     else setStatus('');
     render();
   }
@@ -583,35 +739,40 @@
   // ---------- Ereignisse ----------
   $('orderBtn').addEventListener('click', () => setReorder(!reorderMode));
   // Passwortmanager füllen schreibgeschützte Felder nicht aus: Suche nur freigeben, solange man sie benutzt.
-  const search = $('search');
-  const unlock = () => { search.readOnly = false; };
-  search.addEventListener('pointerdown', unlock);
-  search.addEventListener('focus', unlock);
-  search.addEventListener('blur', () => { search.readOnly = true; });
-  const dropAutofill = () => {
-    if (search.value && document.activeElement !== search) search.value = '';
-    render();
-  };
-  search.addEventListener('input', dropAutofill);
-  search.addEventListener('change', () => { if (search.matches(':autofill')) { search.value = ''; render(); } });
+  for (const feld of [$('search'), $('search2')]) {
+    const unlock = () => { feld.readOnly = false; };
+    const uebernehmen = () => { $('search').value = $('search2').value = feld.value; render(); };
+    feld.addEventListener('pointerdown', unlock);
+    feld.addEventListener('focus', unlock);
+    feld.addEventListener('blur', () => { feld.readOnly = true; });
+    feld.addEventListener('input', () => {
+      if (feld.value && document.activeElement !== feld) feld.value = '';
+      uebernehmen();
+    });
+    feld.addEventListener('change', () => { if (feld.matches(':autofill')) { feld.value = ''; uebernehmen(); } });
+  }
   $('addBtn').addEventListener('click', () => openForm(null));
-  $('backBtn').addEventListener('click', () => { render(); show('listView'); });
+  $('addBtn2').addEventListener('click', () => openForm(null));
+  const zurListe = () => { setStatus(''); render(); show('listView'); };
+  for (const id of ['backBtn', 'dBack', 'alleBtn']) $(id).addEventListener('click', zurListe);
   $('reloadBtn').addEventListener('click', () => { show('listView'); load(); });
   $('settingsBtn').addEventListener('click', openSettings);
   $('cancelBtn').addEventListener('click', () => editingId ? openDetail(editingId) : show('listView'));
   $('editBtn').addEventListener('click', () => openForm(currentId));
 
   const aktuelles = () => rezepte.find(x => x.id === currentId);
-  $('dPortionRange').addEventListener('input', () => {
-    const p = parseFloat($('dPortionRange').value), r = aktuelles(); if (!r) return;
+  const setzePortionen = p => {
+    const r = aktuelles(); if (!r) return;
     $('dPortionText').value = zahlText(p);
     zeigePortionen(r, p);
-  });
+  };
+  $('dMinus').addEventListener('click', () => setzePortionen(aktuellePortionen > 1 ? Math.ceil(aktuellePortionen) - 1 : aktuellePortionen));
+  $('dPlus').addEventListener('click', () => setzePortionen(Math.floor(aktuellePortionen) + 1));
   $('dPortionText').addEventListener('input', () => {
-    const p = parseZahl($('dPortionText').value), r = aktuelles(); if (!r || !p) return;
-    $('dPortionRange').value = p;
-    zeigePortionen(r, p);
+    const p = parseZahl($('dPortionText').value), r = aktuelles();
+    if (r && p) zeigePortionen(r, p);
   });
+  $('dPortionText').addEventListener('blur', () => { $('dPortionText').value = zahlText(aktuellePortionen); });
   $('dPortionText').addEventListener('focus', () => $('dPortionText').select());
 
   $('saveBtn').addEventListener('click', async () => {
@@ -626,7 +787,7 @@
       naehrwerte = readNaehrwerte();
     }
     catch (e) { setStatus(e.message, true); alert(e.message); return; }
-    const entry = { name, portionen, zutaten: $('fZutaten').value.trim(), zubereitung: $('fZubereitung').value.trim(), naehrwerte };
+    const entry = { name, portionen, zutaten: $('fZutaten').value.trim(), zubereitung: $('fZubereitung').value.trim(), farbe: $('fFarbe').value, bild: $('fBild').value, naehrwerte };
     $('saveBtn').disabled = true;
     let ok, id = editingId;
     if (editingId) {
