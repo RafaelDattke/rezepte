@@ -82,7 +82,7 @@
     <button id="settingsBtn" class="icon" aria-label="Einstellungen" title="Einstellungen">⚙</button>
   </div>
   <div class="search" id="searchWrap">
-    <input id="search" type="search" name="rz-suche" placeholder="Suchen nach Name oder Zutat …" autocomplete="off">
+    <input id="search" type="search" name="rz-suche" readonly placeholder="Suchen nach Name oder Zutat …" autocomplete="off">
   </div>
 </header>
 
@@ -508,7 +508,18 @@
 
   // ---------- Ereignisse ----------
   $('orderBtn').addEventListener('click', () => setReorder(!reorderMode));
-  $('search').addEventListener('input', render);
+  // Passwortmanager füllen schreibgeschützte Felder nicht aus: Suche nur freigeben, solange man sie benutzt.
+  const search = $('search');
+  const unlock = () => { search.readOnly = false; };
+  search.addEventListener('pointerdown', unlock);
+  search.addEventListener('focus', unlock);
+  search.addEventListener('blur', () => { search.readOnly = true; });
+  const dropAutofill = () => {
+    if (search.value && document.activeElement !== search) search.value = '';
+    render();
+  };
+  search.addEventListener('input', dropAutofill);
+  search.addEventListener('change', () => { if (search.matches(':autofill')) { search.value = ''; render(); } });
   $('addBtn').addEventListener('click', () => openForm(null));
   $('backBtn').addEventListener('click', () => { render(); show('listView'); });
   $('reloadBtn').addEventListener('click', () => { show('listView'); load(); });
