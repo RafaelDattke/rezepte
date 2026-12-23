@@ -118,6 +118,22 @@
   .schritt > span { flex: none; width: 40px; height: 40px; border-radius: 20px; background: var(--f); color: var(--t); display: grid; place-items: center; font: 700 20px var(--kopf); }
   .schritt h4 { margin: 7px 0 3px; font: 700 20px/1.2 var(--kopf); }
 
+  /* Timer: Knopf im Text und Leiste unten */
+  .zeit { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px 0 10px; margin: 2px 1px; border-radius: 18px;
+          font-size: 16px; font-weight: 700; vertical-align: middle; background: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .zeit svg { width: 18px; height: 18px; flex: none; }
+  .zeit:hover, .zeit.laeuft { background: var(--f); color: var(--t); }
+  #timer { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; padding: 0 12px 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: none; }
+  #timer:empty { display: none; }
+  .uhr { pointer-events: auto; flex: 0 1 440px; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 18px; border-radius: 24px;
+         background: #1b1a17; color: #fff; box-shadow: 0 6px 22px rgba(0,0,0,.35); }
+  .uhr b { font: 700 28px/1 var(--kopf); font-variant-numeric: tabular-nums; min-width: 82px; }
+  .uhr .was { flex: 1; min-height: 44px; padding: 0; background: none; color: inherit; text-align: left; font-size: 15px; line-height: 1.25; border-radius: 8px; }
+  .uhr .was small { display: block; font-size: 14px; font-weight: 500; }
+  .uhr .k { min-height: 44px; padding: 0 14px; background: #3a3731; color: #fff; font-size: 15px; flex: none; }
+  .uhr.fertig { background: #ffc93c; color: #1b1a17; } .uhr.fertig .k { background: #1b1a17; }
+  body { padding-bottom: var(--timer, 0px); }
+
   #dHundert { margin-top: 40px; max-width: 460px; }
   #dHundert h3 { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
   #dHundert table { width: 100%; border-collapse: collapse; }
@@ -138,7 +154,7 @@
     .kopf .bild { min-height: 230px; flex-basis: 100%; }
     .kopf .bild svg { width: 320px; height: 320px; margin-left: -160px; }
     #searchWrap { flex: 1 1 100%; order: 3; }
-    #addBtn { position: fixed; right: 16px; bottom: 16px; z-index: 4; min-height: 56px; border-radius: 28px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+    #addBtn { position: fixed; right: 16px; bottom: 16px; z-index: 4; min-height: 56px; border-radius: 28px; box-shadow: 0 6px 18px rgba(0,0,0,.3); margin-bottom: var(--timer, 0px); }
     .wrap { padding-bottom: 96px; }
     #dNw { grid-template-columns: 1fr 1fr; }
     #dNw .n-kcal { grid-column: 1 / -1; }
@@ -227,7 +243,7 @@
       <textarea id="fZutaten" placeholder="Eine Zutat pro Zeile"></textarea>
       <label for="fZubereitung">Zubereitung</label>
       <textarea id="fZubereitung" placeholder="Kurz beschreiben"></textarea>
-      <p class="hint">Für nummerierte Schritte: Schritte durch eine Leerzeile trennen und jeweils eine kurze Überschrift in die erste Zeile schreiben.</p>
+      <p class="hint">Für nummerierte Schritte: Schritte durch eine Leerzeile trennen und jeweils eine kurze Überschrift in die erste Zeile schreiben. Zeiten wie „8 Min.“ oder „30 Sek.“ werden im Rezept automatisch zu Timern.</p>
       <div class="nwGrid">
         <div><label for="fFarbe">Farbe</label><select id="fFarbe"></select></div>
         <div><label for="fBild">Bild</label><select id="fBild"></select></div>
@@ -264,6 +280,8 @@
     </div>
   </section>
 </main>
+
+<div id="timer" aria-label="Laufende Timer"></div>
 
 <script>
 (() => {
@@ -554,17 +572,135 @@
   }
 
   // Absatz mit kurzer erster Zeile = nummerierter Schritt mit Überschrift, sonst normaler Absatz
-  function zeigeZubereitung(text) {
+  function zeigeZubereitung(r) {
     let nr = 0;
-    $('dZubereitung').replaceChildren(...(text.trim() || '–').split(/\n\s*\n/).map(a => {
+    const zaehler = { n: 0 };
+    $('dZubereitung').replaceChildren(...((r.zubereitung || '').trim() || '–').split(/\n\s*\n/).map(a => {
       const [kopf, ...rest] = a.trim().split('\n');
-      if (!rest.length || kopf.length > 45 || /[.,;:]$/.test(kopf.trim())) return el('p', a.trim(), 'pre');
+      if (!rest.length || kopf.length > 45 || /[.,;:]$/.test(kopf.trim())) return mitTimern(a.trim(), r, '', zaehler);
       const d = el('div', '', 'schritt'), t = el('div');
-      t.append(el('h4', kopf.trim()), el('p', rest.join('\n').trim(), 'pre'));
+      t.append(el('h4', kopf.trim()), mitTimern(rest.join('\n').trim(), r, kopf.trim(), zaehler));
       d.append(el('span', String(++nr)), t);
       return d;
     }));
+    zeigeTimer();
   }
+
+  // ---------- Timer ----------
+  // Zeitangaben im Text („ca. 8 Min.“, „10–12 Min.“, „30 Sek.“) werden zu Knöpfen. Bei Spannen gilt die kürzere Zeit.
+  const ZEIT = /(?:ca\.\s*)?(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*(Sek(?:unden?|\.)?|Min(?:uten?|\.)?|Std\.?|Stunden?)(?![A-Za-zÄÖÜäöüß])/g;
+  const UHR = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="11" r="7"/><path d="M10 7.5V11l2.2 1.6M8 1.5h4"/></svg>';
+  let timer = [];   // { key, rid, name, text, ende } mit ende in ms
+  try { timer = JSON.parse(store.get('rz_timer') || '[]').filter(t => t && t.key && t.ende > Date.now() - 36e5); } catch {}
+
+  function mitTimern(text, r, schritt, zaehler) {
+    const p = el('p', '', 'pre');
+    let pos = 0;
+    for (const m of text.matchAll(ZEIT)) {
+      const sek = parseFloat(m[1].replace(',', '.')) * (/^S(ek)/.test(m[2]) ? 1 : /^M/.test(m[2]) ? 60 : 3600);
+      if (!(sek > 0)) continue;
+      const key = r.id + ':' + zaehler.n++, b = el('button', '', 'zeit');
+      b.innerHTML = UHR; b.append(el('span', m[0]));
+      b.dataset.key = key; b.dataset.text = m[0];
+      b.setAttribute('aria-label', 'Timer starten: ' + m[0]);
+      b.addEventListener('click', () => {
+        if (timer.some(t => t.key === key)) return;
+        timer.push({ key, rid: r.id, name: r.name, text: schritt || m[0], ende: Date.now() + sek * 1000 });
+        timerGeaendert(key);
+      });
+      p.append(text.slice(pos, m.index), b);
+      pos = m.index + m[0].length;
+    }
+    p.append(text.slice(pos));
+    return p;
+  }
+
+  // Der Alarm wird schon beim Start eingeplant, damit er auch klingelt, wenn der Tab im Hintergrund ist
+  let audio = null;
+  const toene = new Map();
+  function stumm(key) { for (const o of toene.get(key) || []) { try { o.stop(); } catch {} } toene.delete(key); }
+  function planeAlarm(t) {
+    stumm(t.key);
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    try {
+      audio = audio || new A();
+      if (audio.state !== 'running') audio.resume().catch(() => {});
+      const start = audio.currentTime + Math.max(0.05, (t.ende - Date.now()) / 1000), liste = [];
+      for (let runde = 0; runde < 20; runde++) for (let i = 0; i < 3; i++) {
+        const o = audio.createOscillator(), g = audio.createGain(), z = start + runde * 2 + i * 0.25;
+        o.frequency.value = 880;
+        g.gain.setValueAtTime(0, z); g.gain.linearRampToValueAtTime(0.4, z + 0.01); g.gain.linearRampToValueAtTime(0, z + 0.17);
+        o.connect(g).connect(audio.destination); o.start(z); o.stop(z + 0.18);
+        liste.push(o);
+      }
+      toene.set(t.key, liste);
+    } catch {}
+  }
+
+  let wach = null;
+  async function bildschirmAnlassen() {
+    try {
+      if (timer.length && !wach && document.visibilityState === 'visible' && navigator.wakeLock) {
+        wach = await navigator.wakeLock.request('screen');
+        wach.addEventListener('release', () => { wach = null; });
+      }
+      if (!timer.length && wach) await wach.release();
+    } catch {}
+  }
+
+  function timerGeaendert(key) {
+    store.set('rz_timer', JSON.stringify(timer));
+    const t = timer.find(x => x.key === key);
+    if (t) planeAlarm(t); else stumm(key);
+    baueTimer();
+    bildschirmAnlassen();
+  }
+
+  function restText(t) {
+    const s = Math.max(0, Math.ceil((t.ende - Date.now()) / 1000)), zz = n => String(n).padStart(2, '0');
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${zz(Math.floor(s / 60) % 60)}:${zz(s % 60)}` : `${Math.floor(s / 60)}:${zz(s % 60)}`;
+  }
+
+  function baueTimer() {
+    $('timer').replaceChildren(...timer.map(t => {
+      const d = el('div', '', 'uhr'), was = el('button', t.text, 'was'), plus = el('button', '+1 Min.', 'k'), aus = el('button', 'Stopp', 'k');
+      d.dataset.key = t.key;
+      was.append(el('small', t.name));
+      was.addEventListener('click', () => openDetail(t.rid));
+      plus.addEventListener('click', () => { t.ende = Math.max(t.ende, Date.now()) + 60000; timerGeaendert(t.key); });
+      aus.addEventListener('click', () => { timer = timer.filter(x => x !== t); timerGeaendert(t.key); });
+      const zeit = el('b'); zeit.setAttribute('role', 'timer');
+      d.append(zeit, was, plus, aus);
+      return d;
+    }));
+    zeigeTimer();
+    document.body.style.setProperty('--timer', timer.length ? $('timer').offsetHeight + 'px' : '0px');
+  }
+
+  function zeigeTimer() {
+    for (const t of timer) {
+      const d = [...$('timer').children].find(x => x.dataset.key === t.key); if (!d) continue;
+      const fertig = t.ende <= Date.now();
+      if (fertig && !toene.has(t.key)) planeAlarm(t);
+      d.classList.toggle('fertig', fertig);
+      d.firstChild.textContent = fertig ? 'Fertig!' : restText(t);
+      d.lastChild.textContent = fertig ? 'OK' : 'Stopp';
+    }
+    for (const b of document.querySelectorAll('.zeit')) {
+      const t = timer.find(x => x.key === b.dataset.key);
+      b.classList.toggle('laeuft', !!t);
+      b.lastChild.textContent = !t ? b.dataset.text : t.ende <= Date.now() ? 'Fertig!' : restText(t);
+    }
+    const naechster = timer.slice().sort((a, b) => a.ende - b.ende)[0];
+    document.title = naechster ? (naechster.ende <= Date.now() ? 'Fertig! ' : restText(naechster) + ' ') + naechster.text : 'Meine Rezepte';
+  }
+  setInterval(() => { if (timer.length) zeigeTimer(); }, 250);
+  document.addEventListener('visibilitychange', bildschirmAnlassen);
+  window.addEventListener('resize', () => { if (timer.length) baueTimer(); });
+  // Nach dem Neuladen darf der Browser erst nach einem Klick wieder Ton abspielen
+  document.addEventListener('pointerdown', () => { for (const t of timer) if (!toene.has(t.key)) planeAlarm(t); }, { once: true });
+  baueTimer();
 
   function zeigePortionen(r, p) {
     const base = portionenVon(r) || 1;
@@ -670,7 +806,7 @@
     $('dName').textContent = r.name;
     $('rezept').className = 'f-' + farbeVon(r);
     $('dBild').replaceChildren(bildVon(r));
-    zeigeZubereitung(r.zubereitung || '');
+    zeigeZubereitung(r);
     renderHundert(r.naehrwerte);
     const base = portionenVon(r);
     $('dPortion').classList.toggle('hidden', !base);
